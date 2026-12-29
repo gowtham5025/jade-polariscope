@@ -118,6 +118,20 @@ body {
   display: none;
 }
 
+.controls-bar {
+  width: min(760px, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.controls-bar strong {
+  color: var(--jade-bright);
+}
+
 .overlay-card {
   max-width: 420px;
   text-align: center;
@@ -192,4 +206,18 @@ body {
 
 .hidden {
   display: none;
+}
+
+.controls-bar {
+  width: min(760px, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.controls-bar strong {
+  color: var(--jade-bright);
 }

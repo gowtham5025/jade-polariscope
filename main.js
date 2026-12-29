@@ -40,6 +40,17 @@ const state = {
   spawnInterval: 1.7,
   waves: [],
   particles: [],
+  player: {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    radius: 16,
+    onGround: false,
+    coyoteTimer: 0,
+    jumpBuffer: 0,
+    facing: 1,
+  },
   keys: new Set(),
   lastTime: 0,
 };
@@ -86,6 +97,13 @@ function resetRun(level = 1, keepScore = false) {
   state.spawnInterval = Math.max(0.65, 1.7 - (level - 1) * 0.16);
   state.waves = [];
   state.particles = [];
+  state.player.x = state.width / 2;
+  state.player.y = state.height - 28 - state.player.radius;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  state.player.onGround = true;
+  state.player.coyoteTimer = 0;
+  state.player.jumpBuffer = 0;
 }
 
 function setState(nextScreen) {
@@ -204,17 +222,65 @@ function emitBurst(x, y, color, count) {
   }
 }
 
+function updatePlayer(dt) {
+  const p = state.player;
+  const moveLeft = state.keys.has("ArrowLeft") || state.keys.has("KeyA");
+  const moveRight = state.keys.has("ArrowRight") || state.keys.has("KeyD");
+  const dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+
+  const accel = 1800;
+  const maxSpeed = 290;
+  const friction = 14;
+
+  if (dir !== 0) {
+    p.vx += dir * accel * dt;
+    p.vx = Math.max(-maxSpeed, Math.min(maxSpeed, p.vx));
+    p.facing = dir;
+  } else {
+    p.vx -= p.vx * Math.min(1, friction * dt);
+    if (Math.abs(p.vx) < 4) p.vx = 0;
+  }
+
+  p.coyoteTimer = p.onGround ? 0.12 : Math.max(0, p.coyoteTimer - dt);
+  p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+
+  if (p.jumpBuffer > 0 && p.coyoteTimer > 0) {
+    p.vy = -520;
+    p.onGround = false;
+    p.coyoteTimer = 0;
+    p.jumpBuffer = 0;
+  }
+
+  p.vy += 1350 * dt;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+
+  // Prevent leaving the play area
+  const minX = p.radius + 6;
+  const maxX = state.width - p.radius - 6;
+  if (p.x < minX) {
+    p.x = minX;
+    p.vx = 0;
+  } else if (p.x > maxX) {
+    p.x = maxX;
+    p.vx = 0;
+  }
+
+  // Solid ground collision
+  const groundY = state.height - 28;
+  if (p.y + p.radius >= groundY) {
+    p.y = groundY - p.radius;
+    p.vy = 0;
+    p.onGround = true;
+  } else {
+    p.onGround = false;
+  }
+}
+
 function update(dt) {
   if (state.screen !== STATES.PLAYING) return;
 
-  const rotateSpeed = 3.2;
-  if (state.keys.has("ArrowLeft") || state.keys.has("KeyA")) {
-    state.targetAngle -= rotateSpeed * dt;
-  }
-  if (state.keys.has("ArrowRight") || state.keys.has("KeyD")) {
-    state.targetAngle += rotateSpeed * dt;
-  }
-
+  updatePlayer(dt);
   state.lensAngle += (state.targetAngle - state.lensAngle) * Math.min(1, dt * 16);
 
   state.spawnTimer -= dt;
@@ -383,6 +449,50 @@ function drawTerraceGarden(cx, cy, ringRadius, time) {
   }
 }
 
+function drawPlayer() {
+  const p = state.player;
+  const groundY = state.height - 28;
+
+  // Solid terrace ground strip
+  ctx.fillStyle = "#2b302c";
+  ctx.fillRect(0, groundY, state.width, 28);
+  ctx.strokeStyle = "rgba(214, 198, 165, 0.35)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY);
+  ctx.lineTo(state.width, groundY);
+  ctx.stroke();
+
+  // Friendly jade-cloaked character
+  ctx.save();
+  ctx.translate(p.x, p.y);
+
+  // Soft shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+  ctx.beginPath();
+  ctx.ellipse(0, groundY - p.y, p.radius * 0.85, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body
+  ctx.fillStyle = "#4ce0b3";
+  ctx.strokeStyle = "#f4fffb";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Friendly eyes
+  const eyeOffsetX = p.facing * 4;
+  ctx.fillStyle = "#071311";
+  ctx.beginPath();
+  ctx.arc(eyeOffsetX - 3.5, -2, 2.2, 0, Math.PI * 2);
+  ctx.arc(eyeOffsetX + 3.5, -2, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function draw() {
   const { width, height } = state;
   const cx = width / 2;
@@ -455,6 +565,8 @@ function draw() {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+
+  drawPlayer();
 }
 
 function loop(timestamp) {
@@ -484,13 +596,20 @@ function togglePause() {
 
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", (e) => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
+    e.preventDefault();
+  }
   if (e.code === "Escape" || e.code === "KeyP") {
     togglePause();
     return;
   }
+  if ((e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") && !e.repeat) {
+    state.player.jumpBuffer = 0.12;
+  }
   state.keys.add(e.code);
 });
 window.addEventListener("keyup", (e) => state.keys.delete(e.code));
+window.addEventListener("blur", () => state.keys.clear());
 
 pauseBtn.addEventListener("click", togglePause);
 
