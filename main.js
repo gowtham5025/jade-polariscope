@@ -346,7 +346,7 @@ function setState(nextScreen) {
   if (nextScreen === STATES.TITLE) {
     overlayTitleEl.textContent = "Jade Polariscope";
     overlayDescEl.textContent =
-      "Rotate the jade polarizing lens to match incoming light waves before they reach the core.";
+      "How to Play: Move (A/D or ←/→) & Jump (Space/↑) to collect all jade nodes, aim the mouse to align gold bridge lines, and reach the Goal portal.";
     primaryBtn.textContent = "Start Calibration";
     primaryBtn.onclick = () => {
       resetRun(1, false);
@@ -507,7 +507,7 @@ function updatePlayer(dt) {
   p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
 
   if (p.jumpBuffer > 0 && p.coyoteTimer > 0) {
-    p.vy = -520;
+    p.vy = state.level >= 4 ? -760 : -660;
     p.onGround = false;
     p.coyoteTimer = 0;
     p.jumpBuffer = 0;
@@ -579,7 +579,7 @@ function updatePlayer(dt) {
 }
 
 function updateWindAndToken(dt) {
-  if (state.level !== 2 && state.level !== 5) return;
+  return;
 
   const w = state.wind;
   w.timer += dt;
@@ -595,7 +595,7 @@ function updateWindAndToken(dt) {
   }
 
   if (w.phase === "gust") {
-    state.player.vx += w.dir * 220 * dt;
+    state.player.vx += w.dir * 120 * dt;
   }
 
   const t = state.token;
@@ -662,11 +662,7 @@ function update(dt) {
   updateCounterweight(dt);
   state.lensAngle += (state.targetAngle - state.lensAngle) * Math.min(1, dt * 16);
 
-  state.spawnTimer -= dt;
-  if (state.level > 1 && state.spawnTimer <= 0) {
-    spawnWave();
-    state.spawnTimer = state.spawnInterval;
-  }
+  // Calm, hazard-free exploration across all 5 levels
 
   const cx = state.width / 2;
   const cy = state.height / 2;
@@ -1102,7 +1098,7 @@ function draw() {
     ctx.restore();
   }
 
-  if ((state.level === 2 || state.level === 5) && state.wind.phase !== "calm") {
+  if (state.level === 5 && state.wind.phase !== "calm") {
     ctx.save();
     ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
