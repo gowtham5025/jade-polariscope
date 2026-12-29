@@ -144,6 +144,14 @@ const state = {
     homeY: 0,
     collected: false,
   },
+  counterweight: {
+    active: false,
+    x: 0,
+    y: 0,
+    w: 0,
+    timer: 0,
+    phase: "resting", // "resting" | "warning" | "repositioned" | "returning"
+  },
   player: {
     x: 0,
     y: 0,
@@ -246,6 +254,13 @@ function resetRun(level = 1, keepScore = false) {
   state.token.vx = 0;
   state.token.vy = 0;
   state.token.collected = false;
+
+  state.counterweight.active = state.level === 3;
+  state.counterweight.x = 0.54 * state.width;
+  state.counterweight.y = 0.55 * state.height;
+  state.counterweight.w = 0.12 * state.width;
+  state.counterweight.timer = 0;
+  state.counterweight.phase = "resting";
 }
 
 function setState(nextScreen) {
@@ -506,11 +521,38 @@ function updateWindAndToken(dt) {
   }
 }
 
+function updateCounterweight(dt) {
+  if (state.level !== 3 || !state.counterweight.active) return;
+  const cw = state.counterweight;
+  cw.timer += dt;
+
+  const topY = 0.52 * state.height;
+  const lowY = 0.68 * state.height;
+
+  if (cw.phase === "resting" && cw.timer >= 3.0) {
+    cw.phase = "warning";
+    cw.timer = 0;
+  } else if (cw.phase === "warning" && cw.timer >= 1.5) {
+    cw.phase = "repositioned";
+    cw.timer = 0;
+  } else if (cw.phase === "repositioned" && cw.timer >= 2.5) {
+    cw.phase = "returning";
+    cw.timer = 0;
+  } else if (cw.phase === "returning" && cw.timer >= 1.5) {
+    cw.phase = "resting";
+    cw.timer = 0;
+  }
+
+  const targetY = cw.phase === "repositioned" ? lowY : topY;
+  cw.y += (targetY - cw.y) * Math.min(1, dt * 4);
+}
+
 function update(dt) {
   if (state.screen !== STATES.PLAYING) return;
 
   updatePlayer(dt);
   updateWindAndToken(dt);
+  updateCounterweight(dt);
   state.lensAngle += (state.targetAngle - state.lensAngle) * Math.min(1, dt * 16);
 
   state.spawnTimer -= dt;
@@ -927,6 +969,29 @@ function draw() {
       cx,
       44
     );
+    ctx.restore();
+  }
+
+  if (state.level === 3 && state.counterweight.active) {
+    const cw = state.counterweight;
+    const shake = cw.phase === "warning" ? Math.sin(time * 28) * 1.5 : 0;
+    ctx.save();
+    ctx.fillStyle = cw.phase === "repositioned" ? "#44524b" : "#3a352d";
+    ctx.strokeStyle = cw.phase === "warning" ? "#ffd166" : "rgba(214, 198, 165, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(cw.x + shake, cw.y, cw.w, 16, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cracking line indicator
+    ctx.strokeStyle = cw.phase === "warning" ? "#ffd166" : "rgba(214, 198, 165, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cw.x + cw.w * 0.35, cw.y + 3);
+    ctx.lineTo(cw.x + cw.w * 0.5, cw.y + 9);
+    ctx.lineTo(cw.x + cw.w * 0.65, cw.y + 13);
+    ctx.stroke();
     ctx.restore();
   }
 
