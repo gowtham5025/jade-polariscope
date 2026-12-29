@@ -472,7 +472,7 @@ function updatePlayer(dt) {
 }
 
 function updateWindAndToken(dt) {
-  if (state.level !== 2) return;
+  if (state.level !== 2 && state.level !== 5) return;
 
   const w = state.wind;
   w.timer += dt;
@@ -980,7 +980,7 @@ function draw() {
     ctx.restore();
   }
 
-  if (state.level === 2 && state.wind.phase !== "calm") {
+  if ((state.level === 2 || state.level === 5) && state.wind.phase !== "calm") {
     ctx.save();
     ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
