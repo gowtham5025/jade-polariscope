@@ -6,6 +6,10 @@ const scoreEl = document.getElementById("score-value");
 const streakEl = document.getElementById("streak-value");
 const integrityEl = document.getElementById("integrity-value");
 const pauseBtn = document.getElementById("pause-btn");
+const muteBtn = document.getElementById("mute-btn");
+const btnLeft = document.getElementById("btn-left");
+const btnJump = document.getElementById("btn-jump");
+const btnRight = document.getElementById("btn-right");
 
 const overlayEl = document.getElementById("overlay");
 const overlayTitleEl = document.getElementById("overlay-title");
@@ -25,6 +29,7 @@ const STATES = {
 let audioCtx = null;
 
 function playTone(freq, duration = 0.12, type = "sine", gainVal = 0.08) {
+  if (state.muted) return;
   try {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -139,6 +144,7 @@ const LEVELS = [
 
 const state = {
   screen: STATES.TITLE,
+  muted: false,
   width: 0,
   height: 0,
   dpr: 1,
@@ -1135,6 +1141,31 @@ window.addEventListener("keyup", (e) => state.keys.delete(e.code));
 window.addEventListener("blur", () => state.keys.clear());
 
 pauseBtn.addEventListener("click", togglePause);
+
+function toggleMute() {
+  state.muted = !state.muted;
+  muteBtn.textContent = state.muted ? "Sound: Off" : "Sound: On";
+  muteBtn.setAttribute("aria-pressed", String(state.muted));
+}
+muteBtn.addEventListener("click", toggleMute);
+
+function bindHoldButton(btn, keyCode) {
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    state.keys.add(keyCode);
+  });
+  const release = () => state.keys.delete(keyCode);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("pointercancel", release);
+}
+
+bindHoldButton(btnLeft, "ArrowLeft");
+bindHoldButton(btnRight, "ArrowRight");
+btnJump.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  state.player.jumpBuffer = 0.12;
+});
 
 canvas.addEventListener("pointermove", (e) => {
   if (state.screen === STATES.PLAYING) pointToAngle(e.clientX, e.clientY);
