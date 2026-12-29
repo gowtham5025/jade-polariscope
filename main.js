@@ -680,6 +680,27 @@ function drawTerraceGarden(cx, cy, ringRadius, time) {
   }
 
   // Swaying corner & pond-edge plants
+  if (state.level >= 4) {
+    // Imperial Moon Gate arch behind the central polariscope
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.22)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringRadius * 1.45, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.stroke();
+
+    // Drifting jade-gold firefly motes
+    for (let m = 0; m < 8; m += 1) {
+      const mx = cx + Math.cos(time * 0.7 + m * 1.1) * (ringRadius * 1.8);
+      const my = cy + Math.sin(time * 0.9 + m * 1.7) * (ringRadius * 1.2);
+      ctx.fillStyle = m % 2 === 0 ? "rgba(76, 224, 179, 0.45)" : "rgba(255, 209, 102, 0.45)";
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   const sway = Math.sin(time * 1.6) * 0.08;
   const plantSpots = [
     [36, 36],
