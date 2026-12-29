@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jade Polariscope</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud" aria-label="Game status">
+      <div class="hud-item">
+        <span class="hud-label">Level</span>
+        <span id="level-value" class="hud-value">1</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Score</span>
+        <span id="score-value" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Streak</span>
+        <span id="streak-value" class="hud-value">x1</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Integrity</span>
+        <span id="integrity-value" class="hud-value">3</span>
+      </div>
+      <button id="pause-btn" class="hud-btn" type="button" disabled>Pause</button>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="game-canvas" aria-label="Jade Polariscope game canvas"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">Optical Arcade</p>
+          <h1 id="overlay-title">Jade Polariscope</h1>
+          <p id="overlay-desc" class="overlay-desc">
+            Rotate the jade polarizing lens to match the angle of incoming light waves before they reach the core.
+          </p>
+          <p class="controls-hint">
+            Move mouse / touch, or use <strong>A / D</strong> &amp; <strong>Left / Right</strong> arrows.
+          </p>
+          <div class="overlay-actions">
+            <button id="primary-btn" class="btn-primary" type="button">Start Calibration</button>
+            <button id="secondary-btn" class="btn-secondary hidden" type="button">Restart</button>
+            <button id="title-btn" class="btn-secondary hidden" type="button">Title Screen</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
