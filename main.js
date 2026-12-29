@@ -22,6 +22,31 @@ const STATES = {
   GAME_OVER: "gameOver",
 };
 
+let audioCtx = null;
+
+function playTone(freq, duration = 0.12, type = "sine", gainVal = 0.08) {
+  try {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch {
+    // Ignore audio errors if blocked by browser policy
+  }
+}
+
 const LEVELS = [
   {
     name: "Courtyard Gate",
@@ -414,6 +439,7 @@ function updatePlayer(dt) {
     p.onGround = false;
     p.coyoteTimer = 0;
     p.jumpBuffer = 0;
+    playTone(330, 0.1, "sine", 0.06);
   }
 
   p.vy += 1350 * dt;
@@ -464,6 +490,7 @@ function updatePlayer(dt) {
       state.score += 25;
       state.checkpoint = { x: p.x, y: p.y };
       emitBurst(n.x, n.y, "#4ce0b3", 12);
+      playTone(587.33, 0.16, "triangle", 0.08);
       updateHud();
     }
   }
@@ -472,6 +499,9 @@ function updatePlayer(dt) {
   const allCollected = state.nodes.every((n) => n.collected);
   if (allCollected && Math.hypot(p.x - state.goal.x, p.y - state.goal.y) <= p.radius + 18) {
     emitBurst(state.goal.x, state.goal.y, "#ffd166", 18);
+    playTone(523.25, 0.14, "sine", 0.08);
+    setTimeout(() => playTone(659.25, 0.14, "sine", 0.08), 90);
+    setTimeout(() => playTone(783.99, 0.22, "sine", 0.09), 180);
     setState(STATES.LEVEL_COMPLETE);
   }
 }
@@ -599,6 +629,7 @@ function update(dt) {
           text: "Misaligned wave! Reset to checkpoint — Hint: Match the gold line angle.",
           timer: 3.0,
         };
+        playTone(196, 0.18, "triangle", 0.07);
 
         if (state.integrity <= 0) {
           updateHud();
@@ -1043,6 +1074,20 @@ function draw() {
     ctx.fillText(state.resetNotice.text, cx, 64);
     ctx.restore();
   }
+
+  // Visible Jade Checkpoint Lantern
+  ctx.save();
+  ctx.translate(state.checkpoint.x, state.checkpoint.y);
+  ctx.fillStyle = "rgba(76, 224, 179, 0.18)";
+  ctx.beginPath();
+  ctx.arc(0, 0, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(76, 224, 179, 0.65)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
   drawPlayer();
 }
