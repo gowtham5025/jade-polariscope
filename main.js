@@ -129,6 +129,8 @@ const state = {
   spawnInterval: 1.7,
   waves: [],
   particles: [],
+  checkpoint: { x: 0, y: 0 },
+  resetNotice: { text: "", timer: 0 },
   wind: {
     timer: 0,
     phase: "calm", // "calm" | "warning" | "gust"
@@ -237,6 +239,8 @@ function resetRun(level = 1, keepScore = false) {
 
   state.player.x = lvl.spawn.x * state.width;
   state.player.y = lvl.spawn.y * state.height - state.player.radius;
+  state.checkpoint = { x: state.player.x, y: state.player.y };
+  state.resetNotice = { text: "", timer: 0 };
   state.player.vx = 0;
   state.player.vy = 0;
   state.player.onGround = false;
@@ -458,6 +462,7 @@ function updatePlayer(dt) {
     if (!n.collected && Math.hypot(p.x - n.x, p.y - n.y) <= p.radius + 14) {
       n.collected = true;
       state.score += 25;
+      state.checkpoint = { x: p.x, y: p.y };
       emitBurst(n.x, n.y, "#4ce0b3", 12);
       updateHud();
     }
@@ -585,6 +590,16 @@ function update(dt) {
         emitBurst(w.x, w.y, "#ff6b6b", 14);
         state.waves.splice(i, 1);
 
+        // Fair reset to latest checkpoint with short explanation & hint
+        state.player.x = state.checkpoint.x;
+        state.player.y = state.checkpoint.y;
+        state.player.vx = 0;
+        state.player.vy = 0;
+        state.resetNotice = {
+          text: "Misaligned wave! Reset to checkpoint — Hint: Match the gold line angle.",
+          timer: 3.0,
+        };
+
         if (state.integrity <= 0) {
           updateHud();
           setState(STATES.GAME_OVER);
@@ -593,6 +608,10 @@ function update(dt) {
       }
       updateHud();
     }
+  }
+
+  if (state.resetNotice.timer > 0) {
+    state.resetNotice.timer = Math.max(0, state.resetNotice.timer - dt);
   }
 
   for (let i = state.particles.length - 1; i >= 0; i -= 1) {
@@ -1013,6 +1032,15 @@ function draw() {
     ctx.lineTo(cw.x + cw.w * 0.5, cw.y + 9);
     ctx.lineTo(cw.x + cw.w * 0.65, cw.y + 13);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  if (state.resetNotice.timer > 0) {
+    ctx.save();
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ff9f9f";
+    ctx.fillText(state.resetNotice.text, cx, 64);
     ctx.restore();
   }
 
