@@ -129,6 +129,21 @@ const state = {
   spawnInterval: 1.7,
   waves: [],
   particles: [],
+  wind: {
+    timer: 0,
+    phase: "calm", // "calm" | "warning" | "gust"
+    dir: 1,
+  },
+  token: {
+    active: false,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    homeX: 0,
+    homeY: 0,
+    collected: false,
+  },
   player: {
     x: 0,
     y: 0,
@@ -219,6 +234,18 @@ function resetRun(level = 1, keepScore = false) {
   state.player.onGround = false;
   state.player.coyoteTimer = 0;
   state.player.jumpBuffer = 0;
+
+  state.wind.timer = 0;
+  state.wind.phase = "calm";
+  state.wind.dir = 1;
+  state.token.active = state.level === 2;
+  state.token.homeX = 0.26 * state.width;
+  state.token.homeY = 0.68 * state.height;
+  state.token.x = state.token.homeX;
+  state.token.y = state.token.homeY;
+  state.token.vx = 0;
+  state.token.vy = 0;
+  state.token.collected = false;
 }
 
 function setState(nextScreen) {
@@ -429,10 +456,61 @@ function updatePlayer(dt) {
   }
 }
 
+function updateWindAndToken(dt) {
+  if (state.level !== 2) return;
+
+  const w = state.wind;
+  w.timer += dt;
+  if (w.phase === "calm" && w.timer >= 3.5) {
+    w.phase = "warning";
+    w.timer = 0;
+  } else if (w.phase === "warning" && w.timer >= 1.5) {
+    w.phase = "gust";
+    w.timer = 0;
+  } else if (w.phase === "gust" && w.timer >= 2.0) {
+    w.phase = "calm";
+    w.timer = 0;
+  }
+
+  if (w.phase === "gust") {
+    state.player.vx += w.dir * 220 * dt;
+  }
+
+  const t = state.token;
+  if (!t.active || t.collected) return;
+
+  if (w.phase === "gust") {
+    t.vx += w.dir * 160 * dt;
+  } else {
+    t.vx -= t.vx * Math.min(1, 6 * dt);
+  }
+  t.vy += 420 * dt;
+  t.x += t.vx * dt;
+  t.y += t.vy * dt;
+
+  // Recoverable if it moves off a ledge or hits the ground
+  const groundY = state.height - 28;
+  if (t.y >= groundY - 10 || t.x < 24 || t.x > state.width - 24) {
+    t.x = t.homeX;
+    t.y = t.homeY;
+    t.vx = 0;
+    t.vy = 0;
+    emitBurst(t.x, t.y, "#ffd166", 6);
+  }
+
+  if (Math.hypot(state.player.x - t.x, state.player.y - t.y) <= state.player.radius + 14) {
+    t.collected = true;
+    state.score += 30;
+    emitBurst(t.x, t.y, "#ffd166", 12);
+    updateHud();
+  }
+}
+
 function update(dt) {
   if (state.screen !== STATES.PLAYING) return;
 
   updatePlayer(dt);
+  updateWindAndToken(dt);
   state.lensAngle += (state.targetAngle - state.lensAngle) * Math.min(1, dt * 16);
 
   state.spawnTimer -= dt;
@@ -817,6 +895,37 @@ function draw() {
       anyActive ? "Alignment Matched — Bridge Solid" : "Misaligned — Match Gold Stress Line",
       cx,
       24
+    );
+    ctx.restore();
+  }
+
+  if (state.level === 2 && state.token.active && !state.token.collected) {
+    const t = state.token;
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.fillStyle = "rgba(255, 209, 102, 0.25)";
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffd166";
+    ctx.strokeStyle = "#f4fffb";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (state.level === 2 && state.wind.phase !== "calm") {
+    ctx.save();
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = state.wind.phase === "warning" ? "#ffd166" : "#74ebc4";
+    ctx.fillText(
+      state.wind.phase === "warning" ? "Wind Gust Incoming →" : "Gentle Wind Gust →",
+      cx,
+      44
     );
     ctx.restore();
   }
