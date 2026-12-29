@@ -152,6 +152,16 @@ function resizeCanvas() {
   canvas.width = Math.floor(state.width * state.dpr);
   canvas.height = Math.floor(state.height * state.dpr);
   ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+  if (state.nodes.length > 0) {
+    const lvl = getLevelData();
+    state.nodes.forEach((n, idx) => {
+      n.x = lvl.nodes[idx].x * state.width;
+      n.y = lvl.nodes[idx].y * state.height;
+    });
+    state.goal.x = lvl.goal.x * state.width;
+    state.goal.y = lvl.goal.y * state.height;
+  }
 }
 
 function normalizeAngle(angle) {
@@ -774,6 +784,22 @@ function draw() {
   }
   ctx.globalAlpha = 1;
 
+  // Clear text & visual alignment feedback
+  const lvl = getLevelData();
+  const anyActive = lvl.bridges.some((b) => angleDiff(state.lensAngle, b.targetAngle ?? 0) <= 0.34);
+  if (lvl.bridges.length > 0) {
+    ctx.save();
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = anyActive ? "#4ce0b3" : "#ffd166";
+    ctx.fillText(
+      anyActive ? "Alignment Matched — Bridge Solid" : "Misaligned — Match Gold Stress Line",
+      cx,
+      24
+    );
+    ctx.restore();
+  }
+
   drawPlayer();
 }
 
@@ -830,5 +856,6 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 resizeCanvas();
+resetRun(1, false);
 setState(STATES.TITLE);
 requestAnimationFrame(loop);
