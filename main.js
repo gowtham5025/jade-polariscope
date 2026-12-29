@@ -436,7 +436,7 @@ function update(dt) {
   state.lensAngle += (state.targetAngle - state.lensAngle) * Math.min(1, dt * 16);
 
   state.spawnTimer -= dt;
-  if (state.spawnTimer <= 0) {
+  if (state.level > 1 && state.spawnTimer <= 0) {
     spawnWave();
     state.spawnTimer = state.spawnInterval;
   }
@@ -784,10 +784,31 @@ function draw() {
   }
   ctx.globalAlpha = 1;
 
-  // Clear text & visual alignment feedback
+  // Clear text & visual alignment feedback (with step-by-step tutorial prompts on Level 1)
   const lvl = getLevelData();
   const anyActive = lvl.bridges.some((b) => angleDiff(state.lensAngle, b.targetAngle ?? 0) <= 0.34);
-  if (lvl.bridges.length > 0) {
+  if (state.level === 1) {
+    const n1 = state.nodes[0]?.collected;
+    const n2 = state.nodes[1]?.collected;
+    let prompt = "Step 1: Move (A/D or ←/→) & Jump (Space/↑) to the first node";
+    let color = "#e8f7f2";
+    if (n1 && !n2 && !anyActive) {
+      prompt = "Step 2: Aim mouse to match the gold bridge stress line";
+      color = "#ffd166";
+    } else if (n1 && !n2 && anyActive) {
+      prompt = "Step 3: Cross the jade bridge & collect the second node";
+      color = "#4ce0b3";
+    } else if (n1 && n2) {
+      prompt = "Step 4: Reach the gold Goal portal to complete Level 1!";
+      color = "#ffd166";
+    }
+    ctx.save();
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = color;
+    ctx.fillText(prompt, cx, 24);
+    ctx.restore();
+  } else if (lvl.bridges.length > 0) {
     ctx.save();
     ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
