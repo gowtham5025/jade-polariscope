@@ -17,14 +17,43 @@ const overlayDescEl = document.getElementById("overlay-desc");
 const primaryBtn = document.getElementById("primary-btn");
 const secondaryBtn = document.getElementById("secondary-btn");
 const titleBtn = document.getElementById("title-btn");
+const levelGridEl = document.getElementById("level-select-grid");
 
 const STATES = {
   TITLE: "title",
+  LEVEL_SELECT: "levelSelect",
   PLAYING: "playing",
   PAUSED: "paused",
   LEVEL_COMPLETE: "levelComplete",
   GAME_OVER: "gameOver",
 };
+
+const SAVE_KEY = "jade-polariscope-save";
+
+function loadProgress() {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return { unlockedLevel: 1, muted: false };
+    const parsed = JSON.parse(raw);
+    return {
+      unlockedLevel: Math.max(1, Math.min(5, Number(parsed.unlockedLevel) || 1)),
+      muted: Boolean(parsed.muted),
+    };
+  } catch {
+    return { unlockedLevel: 1, muted: false };
+  }
+}
+
+function saveProgress() {
+  try {
+    window.localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({ unlockedLevel: state.unlockedLevel, muted: state.muted })
+    );
+  } catch {
+    // Continue without errors if localStorage is unavailable
+  }
+}
 
 let audioCtx = null;
 
@@ -144,6 +173,7 @@ const LEVELS = [
 
 const state = {
   screen: STATES.TITLE,
+  unlockedLevel: 1,
   muted: false,
   width: 0,
   height: 0,
@@ -311,6 +341,7 @@ function setState(nextScreen) {
   overlayEl.classList.remove("hidden");
   secondaryBtn.classList.add("hidden");
   titleBtn.classList.add("hidden");
+  levelGridEl.classList.add("hidden");
 
   if (nextScreen === STATES.TITLE) {
     overlayTitleEl.textContent = "Jade Polariscope";
@@ -320,6 +351,37 @@ function setState(nextScreen) {
     primaryBtn.onclick = () => {
       resetRun(1, false);
       setState(STATES.PLAYING);
+    };
+    secondaryBtn.textContent = "Level Select";
+    secondaryBtn.classList.remove("hidden");
+    secondaryBtn.onclick = () => setState(STATES.LEVEL_SELECT);
+  } else if (nextScreen === STATES.LEVEL_SELECT) {
+    overlayTitleEl.textContent = "Select Level";
+    overlayDescEl.textContent = "Complete levels in order to unlock the next terrace.";
+    levelGridEl.innerHTML = "";
+    levelGridEl.classList.remove("hidden");
+    LEVELS.forEach((lvl, idx) => {
+      const num = idx + 1;
+      const unlocked = num <= state.unlockedLevel;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "level-btn";
+      btn.disabled = !unlocked;
+      btn.innerHTML = `<span>${num}. ${lvl.name}</span><span>${unlocked ? "Play" : "Locked"}</span>`;
+      btn.onclick = () => {
+        resetRun(num, false);
+        setState(STATES.PLAYING);
+      };
+      levelGridEl.appendChild(btn);
+    });
+    primaryBtn.textContent = "Back to Title";
+    primaryBtn.onclick = () => setState(STATES.TITLE);
+    secondaryBtn.textContent = "Reset Progress";
+    secondaryBtn.classList.remove("hidden");
+    secondaryBtn.onclick = () => {
+      state.unlockedLevel = 1;
+      saveProgress();
+      setState(STATES.LEVEL_SELECT);
     };
   } else if (nextScreen === STATES.PAUSED) {
     const remaining = state.nodes.filter((n) => !n.collected).length;
@@ -341,6 +403,10 @@ function setState(nextScreen) {
       setState(STATES.TITLE);
     };
   } else if (nextScreen === STATES.LEVEL_COMPLETE) {
+    if (state.level >= state.unlockedLevel && state.level < LEVELS.length) {
+      state.unlockedLevel = state.level + 1;
+      saveProgress();
+    }
     const isFinal = state.level >= LEVELS.length;
     overlayTitleEl.textContent = isFinal ? "All 5 Levels Complete!" : `Level ${state.level} Complete`;
     overlayDescEl.textContent = isFinal
@@ -1146,6 +1212,7 @@ function toggleMute() {
   state.muted = !state.muted;
   muteBtn.textContent = state.muted ? "Sound: Off" : "Sound: On";
   muteBtn.setAttribute("aria-pressed", String(state.muted));
+  saveProgress();
 }
 muteBtn.addEventListener("click", toggleMute);
 
@@ -1174,6 +1241,12 @@ canvas.addEventListener("pointermove", (e) => {
 canvas.addEventListener("pointerdown", (e) => {
   if (state.screen === STATES.PLAYING) pointToAngle(e.clientX, e.clientY);
 });
+
+const saved = loadProgress();
+state.unlockedLevel = saved.unlockedLevel;
+state.muted = saved.muted;
+muteBtn.textContent = state.muted ? "Sound: Off" : "Sound: On";
+muteBtn.setAttribute("aria-pressed", String(state.muted));
 
 resizeCanvas();
 resetRun(1, false);
