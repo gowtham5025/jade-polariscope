@@ -26,6 +26,7 @@
         <span id="integrity-value" class="hud-value">3</span>
       </div>
       <button id="pause-btn" class="hud-btn" type="button" disabled>Pause</button>
+      <button id="mute-btn" class="hud-btn" type="button" aria-pressed="false">Sound: On</button>
     </header>
 
     <div class="canvas-wrap">
@@ -41,6 +42,7 @@
           <p class="controls-hint">
             Move: <strong>A / D</strong> or <strong>Left / Right</strong> &bull; Jump: <strong>Space / Up</strong> &bull; Aim Lens: <strong>Mouse / Touch</strong>
           </p>
+          <div id="level-select-grid" class="level-grid hidden" aria-label="Level select"></div>
           <div class="overlay-actions">
             <button id="primary-btn" class="btn-primary" type="button">Start Calibration</button>
             <button id="secondary-btn" class="btn-secondary hidden" type="button">Restart</button>
@@ -48,6 +50,12 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="touch-controls" aria-label="On-screen movement controls">
+      <button id="btn-left" class="hud-btn" type="button" aria-label="Move Left">&larr; Left</button>
+      <button id="btn-jump" class="hud-btn" type="button" aria-label="Jump">&uarr; Jump</button>
+      <button id="btn-right" class="hud-btn" type="button" aria-label="Move Right">Right &rarr;</button>
     </div>
 
     <footer class="controls-bar" aria-label="Controls">
@@ -58,6 +66,6 @@
     </footer>
   </main>
 
-  <script type="module" src="src/main.js"></script>
+  <script defer src="src/main.js"></script>
 </body>
 </html>
