@@ -275,61 +275,170 @@ function update(dt) {
   }
 }
 
+function drawTerraceGarden(cx, cy, ringRadius, time) {
+  const { width, height } = state;
+
+  // Warm stone terrace base
+  const stoneGrad = ctx.createRadialGradient(cx, cy, ringRadius * 0.6, cx, cy, Math.max(width, height) * 0.75);
+  stoneGrad.addColorStop(0, "#242b28");
+  stoneGrad.addColorStop(0.55, "#1b211e");
+  stoneGrad.addColorStop(1, "#121715");
+  ctx.fillStyle = stoneGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle warm stone tile grid
+  const tileSize = 56;
+  ctx.strokeStyle = "rgba(214, 198, 165, 0.06)";
+  ctx.lineWidth = 1;
+  for (let x = (width % tileSize) / 2; x < width; x += tileSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = (height % tileSize) / 2; y < height; y += tileSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  // Jade reflecting pond around the central pavilion
+  const pondRadius = ringRadius * 2.15;
+  const pondGrad = ctx.createRadialGradient(cx, cy, ringRadius * 0.9, cx, cy, pondRadius);
+  pondGrad.addColorStop(0, "rgba(22, 92, 74, 0.55)");
+  pondGrad.addColorStop(1, "rgba(13, 56, 45, 0.35)");
+  ctx.fillStyle = pondGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, pondRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(214, 198, 165, 0.28)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, pondRadius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Gentle water ripple
+  const rippleR = ringRadius + ((time * 18) % (pondRadius - ringRadius));
+  const rippleAlpha = 1 - (rippleR - ringRadius) / (pondRadius - ringRadius);
+  ctx.strokeStyle = `rgba(116, 235, 196, ${rippleAlpha * 0.16})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, rippleR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Transparent jade bridge tiles on cardinal axes
+  const tileW = 26;
+  const tileL = 18;
+  const bridgeSteps = [ringRadius * 1.32, ringRadius * 1.68, ringRadius * 2.02];
+  for (let dir = 0; dir < 4; dir += 1) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((Math.PI / 2) * dir);
+    for (const dist of bridgeSteps) {
+      ctx.fillStyle = "rgba(116, 235, 196, 0.16)";
+      ctx.strokeStyle = "rgba(214, 198, 165, 0.35)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(dist - tileL / 2, -tileW / 2, tileL, tileW, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Swaying corner & pond-edge plants
+  const sway = Math.sin(time * 1.6) * 0.08;
+  const plantSpots = [
+    [36, 36],
+    [width - 36, 36],
+    [36, height - 36],
+    [width - 36, height - 36],
+  ];
+  for (const [px, py] of plantSpots) {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(sway);
+    // Stone planter
+    ctx.fillStyle = "#3a352d";
+    ctx.strokeStyle = "rgba(214, 198, 165, 0.3)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Botanical leaves
+    for (let l = 0; l < 5; l += 1) {
+      ctx.save();
+      ctx.rotate((Math.PI * 2 * l) / 5 + sway * 0.5);
+      ctx.fillStyle = l % 2 === 0 ? "#2f8f6b" : "#44b386";
+      ctx.beginPath();
+      ctx.ellipse(10, 0, 9, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+}
+
 function draw() {
   const { width, height } = state;
   const cx = width / 2;
   const cy = height / 2;
   const ringRadius = Math.min(width, height) * 0.16;
+  const time = state.lastTime / 1000;
 
   ctx.clearRect(0, 0, width, height);
+  drawTerraceGarden(cx, cy, ringRadius, time);
 
-  ctx.strokeStyle = "rgba(76, 224, 179, 0.08)";
-  ctx.lineWidth = 1;
-  for (let r = ringRadius; r < Math.max(width, height); r += ringRadius * 0.9) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
+  // Incoming polarized light waves (high-contrast amber/gold & jade)
   for (const w of state.waves) {
     ctx.save();
     ctx.translate(w.x, w.y);
     ctx.rotate(w.polarization);
 
-    ctx.fillStyle = `hsla(${w.hue}, 82%, 62%, 0.22)`;
+    ctx.fillStyle = "rgba(255, 209, 102, 0.2)";
     ctx.beginPath();
-    ctx.arc(0, 0, w.radius + 4, 0, Math.PI * 2);
+    ctx.arc(0, 0, w.radius + 5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = `hsl(${w.hue}, 88%, 68%)`;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(-w.radius, 0);
     ctx.lineTo(w.radius, 0);
     ctx.stroke();
 
+    ctx.fillStyle = "#fff5d6";
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
+  // Central Jade Polariscope on warm stone pedestal
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(state.lensAngle);
 
   const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, ringRadius);
-  grad.addColorStop(0, "rgba(76, 224, 179, 0.35)");
-  grad.addColorStop(1, "rgba(18, 73, 58, 0.2)");
+  grad.addColorStop(0, "rgba(76, 224, 179, 0.42)");
+  grad.addColorStop(1, "rgba(18, 73, 58, 0.28)");
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = "#4ce0b3";
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = "#e8f7f2";
+  ctx.strokeStyle = "#f4fffb";
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(-ringRadius + 8, 0);
