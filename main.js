@@ -22,7 +22,95 @@ const STATES = {
   GAME_OVER: "gameOver",
 };
 
-const WAVES_PER_LEVEL = 10;
+const LEVELS = [
+  {
+    name: "Courtyard Gate",
+    spawn: { x: 0.12, y: 0.85 },
+    platforms: [
+      { x: 0.25, y: 0.74, w: 0.22 },
+      { x: 0.56, y: 0.62, w: 0.22 },
+    ],
+    bridges: [{ x: 0.42, y: 0.68, w: 0.16 }],
+    nodes: [
+      { x: 0.36, y: 0.65 },
+      { x: 0.67, y: 0.53 },
+    ],
+    goal: { x: 0.86, y: 0.84 },
+  },
+  {
+    name: "Lotus Crossing",
+    spawn: { x: 0.1, y: 0.85 },
+    platforms: [
+      { x: 0.18, y: 0.72, w: 0.16 },
+      { x: 0.68, y: 0.56, w: 0.2 },
+    ],
+    bridges: [
+      { x: 0.38, y: 0.64, w: 0.14 },
+      { x: 0.54, y: 0.58, w: 0.12 },
+    ],
+    nodes: [
+      { x: 0.26, y: 0.63 },
+      { x: 0.45, y: 0.55 },
+      { x: 0.78, y: 0.47 },
+    ],
+    goal: { x: 0.88, y: 0.47 },
+  },
+  {
+    name: "Jade Steps",
+    spawn: { x: 0.1, y: 0.85 },
+    platforms: [
+      { x: 0.2, y: 0.75, w: 0.14 },
+      { x: 0.42, y: 0.61, w: 0.14 },
+      { x: 0.64, y: 0.47, w: 0.16 },
+    ],
+    bridges: [{ x: 0.32, y: 0.68, w: 0.12 }],
+    nodes: [
+      { x: 0.27, y: 0.66 },
+      { x: 0.49, y: 0.52 },
+      { x: 0.72, y: 0.38 },
+    ],
+    goal: { x: 0.88, y: 0.84 },
+  },
+  {
+    name: "Twin Bridges",
+    spawn: { x: 0.5, y: 0.85 },
+    platforms: [
+      { x: 0.08, y: 0.62, w: 0.18 },
+      { x: 0.74, y: 0.62, w: 0.18 },
+      { x: 0.4, y: 0.44, w: 0.2 },
+    ],
+    bridges: [
+      { x: 0.26, y: 0.54, w: 0.14 },
+      { x: 0.6, y: 0.54, w: 0.14 },
+    ],
+    nodes: [
+      { x: 0.17, y: 0.53 },
+      { x: 0.83, y: 0.53 },
+      { x: 0.5, y: 0.35 },
+    ],
+    goal: { x: 0.5, y: 0.35 },
+  },
+  {
+    name: "Imperial Crown",
+    spawn: { x: 0.1, y: 0.85 },
+    platforms: [
+      { x: 0.16, y: 0.73, w: 0.14 },
+      { x: 0.7, y: 0.73, w: 0.14 },
+      { x: 0.42, y: 0.42, w: 0.16 },
+    ],
+    bridges: [
+      { x: 0.31, y: 0.58, w: 0.13 },
+      { x: 0.56, y: 0.58, w: 0.13 },
+    ],
+    nodes: [
+      { x: 0.23, y: 0.64 },
+      { x: 0.37, y: 0.49 },
+      { x: 0.63, y: 0.49 },
+      { x: 0.77, y: 0.64 },
+    ],
+    goal: { x: 0.5, y: 0.33 },
+  },
+];
 
 const state = {
   screen: STATES.TITLE,
@@ -32,7 +120,8 @@ const state = {
   lensAngle: 0,
   targetAngle: 0,
   level: 1,
-  wavesCleared: 0,
+  nodes: [],
+  goal: { x: 0, y: 0 },
   score: 0,
   streak: 1,
   integrity: 3,
@@ -76,8 +165,13 @@ function angleDiff(a, b) {
   return Math.min(diff, Math.PI - diff);
 }
 
+function getLevelData() {
+  return LEVELS[Math.min(state.level - 1, LEVELS.length - 1)];
+}
+
 function updateHud() {
-  levelEl.textContent = String(state.level);
+  const lvl = getLevelData();
+  levelEl.textContent = `${state.level}: ${lvl.name}`;
   scoreEl.textContent = String(state.score);
   streakEl.textContent = `x${state.streak}`;
   integrityEl.textContent = String(state.integrity);
@@ -86,22 +180,33 @@ function updateHud() {
 }
 
 function resetRun(level = 1, keepScore = false) {
-  state.level = level;
-  state.wavesCleared = 0;
+  state.level = Math.max(1, Math.min(LEVELS.length, level));
   if (!keepScore) {
     state.score = 0;
     state.streak = 1;
     state.integrity = 3;
   }
-  state.spawnTimer = 0.4;
-  state.spawnInterval = Math.max(0.65, 1.7 - (level - 1) * 0.16);
+  state.spawnTimer = 0.6;
+  state.spawnInterval = Math.max(0.8, 1.8 - (state.level - 1) * 0.16);
   state.waves = [];
   state.particles = [];
-  state.player.x = state.width / 2;
-  state.player.y = state.height - 28 - state.player.radius;
+
+  const lvl = getLevelData();
+  state.nodes = lvl.nodes.map((n) => ({
+    x: n.x * state.width,
+    y: n.y * state.height,
+    collected: false,
+  }));
+  state.goal = {
+    x: lvl.goal.x * state.width,
+    y: lvl.goal.y * state.height,
+  };
+
+  state.player.x = lvl.spawn.x * state.width;
+  state.player.y = lvl.spawn.y * state.height - state.player.radius;
   state.player.vx = 0;
   state.player.vy = 0;
-  state.player.onGround = true;
+  state.player.onGround = false;
   state.player.coyoteTimer = 0;
   state.player.jumpBuffer = 0;
 }
@@ -130,8 +235,9 @@ function setState(nextScreen) {
       setState(STATES.PLAYING);
     };
   } else if (nextScreen === STATES.PAUSED) {
+    const remaining = state.nodes.filter((n) => !n.collected).length;
     overlayTitleEl.textContent = "Calibration Paused";
-    overlayDescEl.textContent = `Level ${state.level} — ${state.wavesCleared}/${WAVES_PER_LEVEL} waves aligned.`;
+    overlayDescEl.textContent = `Level ${state.level} (${getLevelData().name}) — ${remaining} nodes remaining.`;
     primaryBtn.textContent = "Resume";
     primaryBtn.onclick = () => setState(STATES.PLAYING);
 
@@ -148,11 +254,14 @@ function setState(nextScreen) {
       setState(STATES.TITLE);
     };
   } else if (nextScreen === STATES.LEVEL_COMPLETE) {
-    overlayTitleEl.textContent = `Level ${state.level} Complete`;
-    overlayDescEl.textContent = `Score: ${state.score}. Ready for Level ${state.level + 1}?`;
-    primaryBtn.textContent = "Next Level";
+    const isFinal = state.level >= LEVELS.length;
+    overlayTitleEl.textContent = isFinal ? "All 5 Levels Complete!" : `Level ${state.level} Complete`;
+    overlayDescEl.textContent = isFinal
+      ? `Imperial Terrace mastered! Final Score: ${state.score}.`
+      : `Score: ${state.score}. Ready for Level ${state.level + 1}: ${LEVELS[state.level].name}?`;
+    primaryBtn.textContent = isFinal ? "Play Again" : "Next Level";
     primaryBtn.onclick = () => {
-      resetRun(state.level + 1, true);
+      resetRun(isFinal ? 1 : state.level + 1, !isFinal);
       setState(STATES.PLAYING);
     };
 
@@ -268,12 +377,45 @@ function updatePlayer(dt) {
 
   // Solid ground collision
   const groundY = state.height - 28;
+  p.onGround = false;
   if (p.y + p.radius >= groundY) {
     p.y = groundY - p.radius;
     p.vy = 0;
     p.onGround = true;
-  } else {
-    p.onGround = false;
+  }
+
+  // Reusable platform & bridge tile top collision
+  const lvl = getLevelData();
+  const surfaces = [...lvl.platforms, ...lvl.bridges];
+  for (const s of surfaces) {
+    const sx = s.x * state.width;
+    const sy = s.y * state.height;
+    const sw = s.w * state.width;
+    if (p.vy >= 0 && p.x + p.radius * 0.6 > sx && p.x - p.radius * 0.6 < sx + sw) {
+      const prevBottom = p.y + p.radius - p.vy * dt;
+      if (prevBottom <= sy + 6 && p.y + p.radius >= sy) {
+        p.y = sy - p.radius;
+        p.vy = 0;
+        p.onGround = true;
+      }
+    }
+  }
+
+  // Collect polariscope nodes
+  for (const n of state.nodes) {
+    if (!n.collected && Math.hypot(p.x - n.x, p.y - n.y) <= p.radius + 14) {
+      n.collected = true;
+      state.score += 25;
+      emitBurst(n.x, n.y, "#4ce0b3", 12);
+      updateHud();
+    }
+  }
+
+  // Reach goal once all nodes are collected
+  const allCollected = state.nodes.every((n) => n.collected);
+  if (allCollected && Math.hypot(p.x - state.goal.x, p.y - state.goal.y) <= p.radius + 18) {
+    emitBurst(state.goal.x, state.goal.y, "#ffd166", 18);
+    setState(STATES.LEVEL_COMPLETE);
   }
 }
 
@@ -305,15 +447,8 @@ function update(dt) {
       if (diff <= tolerance) {
         state.score += 10 * state.streak;
         state.streak = Math.min(8, state.streak + 1);
-        state.wavesCleared += 1;
         emitBurst(w.x, w.y, "#4ce0b3", 12);
         state.waves.splice(i, 1);
-
-        if (state.wavesCleared >= WAVES_PER_LEVEL) {
-          updateHud();
-          setState(STATES.LEVEL_COMPLETE);
-          return;
-        }
       } else {
         state.integrity -= 1;
         state.streak = 1;
@@ -449,6 +584,78 @@ function drawTerraceGarden(cx, cy, ringRadius, time) {
   }
 }
 
+function drawLevelElements(time) {
+  const lvl = getLevelData();
+
+  // Warm stone platforms
+  for (const pl of lvl.platforms) {
+    const x = pl.x * state.width;
+    const y = pl.y * state.height;
+    const w = pl.w * state.width;
+    ctx.fillStyle = "#3a352d";
+    ctx.strokeStyle = "rgba(214, 198, 165, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, 14, 5);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Transparent jade bridge tiles
+  for (const br of lvl.bridges) {
+    const x = br.x * state.width;
+    const y = br.y * state.height;
+    const w = br.w * state.width;
+    ctx.fillStyle = "rgba(116, 235, 196, 0.22)";
+    ctx.strokeStyle = "rgba(76, 224, 179, 0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, 12, 4);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Polariscope nodes
+  for (const n of state.nodes) {
+    if (n.collected) continue;
+    const pulse = 1 + Math.sin(time * 4) * 0.12;
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = "rgba(76, 224, 179, 0.25)";
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#4ce0b3";
+    ctx.strokeStyle = "#f4fffb";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(9, 0);
+    ctx.lineTo(0, 10);
+    ctx.lineTo(-9, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Goal portal
+  const unlocked = state.nodes.every((n) => n.collected);
+  ctx.save();
+  ctx.translate(state.goal.x, state.goal.y);
+  ctx.fillStyle = unlocked ? "rgba(255, 209, 102, 0.28)" : "rgba(143, 184, 170, 0.12)";
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = unlocked ? "#ffd166" : "rgba(143, 184, 170, 0.45)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawPlayer() {
   const p = state.player;
   const groundY = state.height - 28;
@@ -502,6 +709,7 @@ function draw() {
 
   ctx.clearRect(0, 0, width, height);
   drawTerraceGarden(cx, cy, ringRadius, time);
+  drawLevelElements(time);
 
   // Incoming polarized light waves (high-contrast amber/gold & jade)
   for (const w of state.waves) {
